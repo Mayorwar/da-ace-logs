@@ -76,12 +76,15 @@ export class AuthService {
   private readonly email: EmailTransport;
   private readonly audit: AuditService;
   private readonly skipBotCheck: boolean;
+  private readonly requireEmailVerification: boolean;
 
   constructor(deps: AuthServiceDeps = {}) {
     this.db = deps.db ?? defaultPrisma;
     this.email = deps.email ?? defaultEmailService;
     this.audit = deps.audit ?? defaultAuditService;
     this.skipBotCheck = deps.skipBotCheck ?? false;
+    // Use Super Admin approval alone when SMTP is not configured; keep email verification when SMTP or a test email transport is provided.
+    this.requireEmailVerification = Boolean(deps.email || env.smtpHost);
   }
 
   /**
@@ -92,7 +95,11 @@ export class AuthService {
   async registerRealtor(
     input: SignupInput,
     meta: { ipAddress: string; requestId?: string }
-  ): Promise<{ user: PublicUser; requiresApproval: boolean }> {
+  ): Promise<{
+    user: PublicUser;
+    requiresApproval: boolean;
+    requiresEmailVerification: boolean;
+  }> {
     if (!this.skipBotCheck) {
       await verifySignupBotProtection({
         website: input.website,
@@ -124,8 +131,8 @@ export class AuthService {
     );
     const initialStatus = autoApproved ? UserStatus.ACTIVE : UserStatus.PENDING;
 
-    const rawToken = generateOpaqueToken(32);
-    const tokenHash = hashToken(rawToken);
+    const rawToken = this.requireEmailVerification ? generateOpaqueToken(32) : "";
+    const tokenHash = rawToken ? hashToken(rawToken) : "";
     const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
 
     const user = await this.db.$transaction(async (tx) => {
@@ -137,17 +144,22 @@ export class AuthService {
           passwordHash,
           role: UserRole.REALTOR,
           status: initialStatus,
-          emailVerifiedAt: null,
+          emailVerifiedAt:
+            !this.requireEmailVerification && initialStatus === UserStatus.ACTIVE
+              ? new Date()
+              : null,
         },
       });
 
-      await tx.emailVerificationToken.create({
-        data: {
-          userId: created.id,
-          tokenHash,
-          expiresAt,
-        },
-      });
+      if (this.requireEmailVerification && tokenHash) {
+        await tx.emailVerificationToken.create({
+          data: {
+            userId: created.id,
+            tokenHash,
+            expiresAt,
+          },
+        });
+      }
 
       await this.audit.record(
         {
@@ -158,6 +170,7 @@ export class AuthService {
           metadata: {
             status: initialStatus,
             autoApprovedByDomain: autoApproved,
+            requiresEmailVerification: this.requireEmailVerification,
             ipAddress: meta.ipAddress,
           },
         },
@@ -167,22 +180,24 @@ export class AuthService {
       return created;
     });
 
-    const verifyUrl = `${env.appUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
-    const emailPayload = buildVerificationEmail({ name: user.name, verifyUrl });
+    if (this.requireEmailVerification && rawToken) {
+      const verifyUrl = `${env.appUrl}/verify-email?token=${encodeURIComponent(rawToken)}`;
+      const emailPayload = buildVerificationEmail({ name: user.name, verifyUrl });
 
-    try {
-      await this.email.send({
-        to: user.email,
-        ...emailPayload,
-        requestId: meta.requestId,
-      });
-    } catch (err) {
-      // Do not rollback user registration if SMTP is transiently down; user can request resend.
-      logger.error("auth.verification_email_failed", {
-        requestId: meta.requestId,
-        userId: user.id,
-        error: err instanceof Error ? err.message : String(err),
-      });
+      try {
+        await this.email.send({
+          to: user.email,
+          ...emailPayload,
+          requestId: meta.requestId,
+        });
+      } catch (err) {
+        // Do not rollback user registration if SMTP is transiently down; user can request resend.
+        logger.error("auth.verification_email_failed", {
+          requestId: meta.requestId,
+          userId: user.id,
+          error: err instanceof Error ? err.message : String(err),
+        });
+      }
     }
 
     realtimeBus.publish("signup.created", {
@@ -193,6 +208,7 @@ export class AuthService {
     return {
       user: toPublicUser(user),
       requiresApproval: initialStatus === UserStatus.PENDING,
+      requiresEmailVerification: this.requireEmailVerification,
     };
   }
 
@@ -364,7 +380,7 @@ export class AuthService {
       });
     }
 
-    if (!user.emailVerifiedAt) {
+    if (this.requireEmailVerification && !user.emailVerifiedAt) {
       throw Errors.forbidden(
         "Please verify your email address before logging in.",
         "EMAIL_NOT_VERIFIED"
@@ -449,7 +465,7 @@ export class AuthService {
 
     if (
       session.user.status !== UserStatus.ACTIVE ||
-      session.user.emailVerifiedAt === null
+      (this.requireEmailVerification && session.user.emailVerifiedAt === null)
     ) {
       // Instantly remove stale sessions belonging to deactivated/non-active users
       await this.db.session.deleteMany({ where: { userId: session.userId } }).catch(() => undefined);
@@ -657,14 +673,17 @@ export class AuthService {
       throw Errors.notFound("Realtor account not found.");
     }
 
-    if (target.status === UserStatus.ACTIVE) {
+    if (target.status === UserStatus.ACTIVE && target.emailVerifiedAt !== null) {
       return toPublicUser(target);
     }
 
     const updated = await this.db.$transaction(async (tx) => {
       const user = await tx.user.update({
         where: { id: realtorId },
-        data: { status: UserStatus.ACTIVE },
+        data: {
+          status: UserStatus.ACTIVE,
+          emailVerifiedAt: target.emailVerifiedAt ?? new Date(),
+        },
       });
 
       await this.audit.record(

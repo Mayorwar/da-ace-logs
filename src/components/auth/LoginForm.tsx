@@ -78,7 +78,7 @@ export function LoginForm() {
         <div className="mb-5">
           <h2 className="text-lg font-bold text-[var(--text-primary)]">Log In</h2>
           <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Realtors and Super Admin sign in with their verified email and password.
+            Realtors and Super Admin sign in with their approved email and password.
           </p>
         </div>
 

@@ -257,15 +257,15 @@ export function RealtorsManager() {
                       {realtor.name}
                     </h3>
                     <StatusBadge status={realtor.status} />
-                    {realtor.emailVerifiedAt ? (
+                    {realtor.status === "ACTIVE" ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                        <MailCheck className="h-3.5 w-3.5" /> Verified
+                        <MailCheck className="h-3.5 w-3.5" /> Approved
                       </span>
-                    ) : (
+                    ) : realtor.status === "PENDING" ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
-                        <MailWarning className="h-3.5 w-3.5" /> Unverified email
+                        <MailWarning className="h-3.5 w-3.5" /> Awaiting approval
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   <p className="truncate text-xs text-[var(--text-secondary)]">
                     {realtor.email} · {realtor.phone}

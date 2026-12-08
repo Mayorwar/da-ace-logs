@@ -8,6 +8,7 @@ import { BrandHeader, GlassButton, GlassCard, GlassInput, useToast } from "@/com
 interface SignupResult {
   email: string;
   requiresApproval: boolean;
+  requiresEmailVerification: boolean;
   message: string;
 }
 
@@ -109,10 +110,17 @@ export function SignupForm() {
         return;
       }
 
-      showToast("Registration submitted! Check your email to verify.", "success");
+      const requiresEmailVerification = Boolean(data.requiresEmailVerification);
+      showToast(
+        requiresEmailVerification
+          ? "Registration submitted! Check your email to verify."
+          : "Registration submitted! Awaiting Super Admin approval.",
+        "success"
+      );
       setDone({
         email: data.user?.email ?? email,
         requiresApproval: Boolean(data.requiresApproval),
+        requiresEmailVerification,
         message: data.message,
       });
     } catch {
@@ -139,11 +147,23 @@ export function SignupForm() {
               <CheckCircle2 className="h-8 w-8" />
             </div>
             <h2 className="text-xl font-bold text-[var(--text-primary)]">
-              Check your inbox
+              {done.requiresEmailVerification
+                ? "Check your inbox"
+                : "Registration submitted"}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-              We sent a verification link to{" "}
-              <strong className="text-[var(--text-primary)]">{done.email}</strong>.
+              {done.requiresEmailVerification ? (
+                <>
+                  We sent a verification link to{" "}
+                  <strong className="text-[var(--text-primary)]">{done.email}</strong>.
+                </>
+              ) : (
+                <>
+                  Your realtor registration for{" "}
+                  <strong className="text-[var(--text-primary)]">{done.email}</strong> has
+                  been received.
+                </>
+              )}
             </p>
             <div
               className="mt-4 w-full rounded-2xl p-3.5 text-left text-xs leading-relaxed"
@@ -154,7 +174,9 @@ export function SignupForm() {
             >
               <p className="font-semibold text-[var(--text-primary)]">Next steps:</p>
               <ol className="mt-1.5 list-decimal space-y-1 pl-4">
-                <li>Open the verification email and confirm your address.</li>
+                {done.requiresEmailVerification && (
+                  <li>Open the verification email and confirm your address.</li>
+                )}
                 {done.requiresApproval && (
                   <li>
                     Wait for the Super Admin to approve your realtor account before your first login.
@@ -177,7 +199,7 @@ export function SignupForm() {
                 Create Realtor Account
               </h2>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                Self-register below. Email verification and Super Admin approval are required before first login.
+                Self-register below. Super Admin approval is required before your first login.
               </p>
             </div>
 
