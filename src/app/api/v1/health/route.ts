@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withApiHandler } from "@/lib/http";
+import { logger } from "@/lib/logger";
 import { getLagosDateInfo } from "@/lib/time";
 
 export const GET = withApiHandler(async (_req, ctx) => {
@@ -19,7 +20,11 @@ export const GET = withApiHandler(async (_req, ctx) => {
       },
       { status: 200 }
     );
-  } catch {
+  } catch (err) {
+    logger.error("health.database_check_failed", {
+      requestId: ctx.requestId,
+      error: err instanceof Error ? err.message : String(err),
+    });
     return NextResponse.json(
       {
         code: "SERVICE_UNAVAILABLE",

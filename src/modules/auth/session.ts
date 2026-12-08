@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { decode } from "next-auth/jwt";
 import { UserRole } from "@prisma/client";
 import { env } from "@/lib/env";
-import { AUTH_COOKIE_NAME } from "./auth.config";
+import { AUTH_COOKIE_NAME } from "./constants";
 import { authService, type PublicUser } from "./auth.service";
 import { assertAuthenticated, assertRole } from "./rbac";
 

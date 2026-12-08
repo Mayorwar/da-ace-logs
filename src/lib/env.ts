@@ -35,7 +35,7 @@ export const env = {
     return "http://localhost:3000";
   },
   get authSecret() {
-    const secret = process.env.AUTH_SECRET;
+    const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
     const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
     if (!secret && process.env.NODE_ENV === "production" && !isBuildPhase) {
       throw new Error("AUTH_SECRET must be set in production");

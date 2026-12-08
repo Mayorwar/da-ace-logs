@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   outputFileTracingIncludes: {
     "/api/v1/admin/reports/**": ["./public/brand/da-ace-cribs-logo.png"],
+    "/api/v1/auth/**": ["./node_modules/argon2/prebuilds/**"],
+    "/api/auth/**": ["./node_modules/argon2/prebuilds/**"],
   },
   async headers() {
     return [
