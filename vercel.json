@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "functions": {
+    "src/app/api/v1/admin/reports/pdf/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/v1/admin/reports/jobs/[jobId]/download/route.ts": {
+      "maxDuration": 60
+    },
+    "src/app/api/v1/admin/realtime/stream/route.ts": {
+      "maxDuration": 30
+    }
+  }
+}

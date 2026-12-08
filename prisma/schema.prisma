@@ -1,0 +1,209 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  REALTOR
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  DEACTIVATED
+}
+
+model User {
+  id                  String     @id @default(cuid())
+  name                String
+  email               String     @unique
+  phone               String
+  passwordHash        String
+  role                UserRole   @default(REALTOR)
+  status              UserStatus @default(PENDING)
+  emailVerifiedAt     DateTime?
+  failedLoginAttempts Int        @default(0)
+  lockedUntil         DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  sessions            Session[]
+  emailVerifications  EmailVerificationToken[]
+  passwordResets      PasswordResetToken[]
+  dailyLogs           DailyLog[]               @relation("RealtorLogs")
+  logVersionsChanged  LogVersion[]             @relation("LogVersionActor")
+  fuelEntriesRecorded FuelEntry[]              @relation("FuelRecorder")
+  auditEvents         AuditEvent[]             @relation("AuditActor")
+
+  @@index([status, role])
+  @@index([createdAt])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model DailyLog {
+  id                 String   @id @default(cuid())
+  realtorId          String
+  logDate            DateTime @db.Date
+  inspection         Boolean  @default(false)
+  inspectionProperty String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  realtor   User          @relation("RealtorLogs", fields: [realtorId], references: [id], onDelete: Restrict)
+  contacts  LogContact[]
+  locations LogLocation[]
+  versions  LogVersion[]
+
+  @@unique([realtorId, logDate])
+  @@index([logDate])
+  @@index([realtorId, logDate])
+}
+
+model LogContact {
+  id    String @id @default(cuid())
+  logId String
+  name  String
+  phone String
+
+  log DailyLog @relation(fields: [logId], references: [id], onDelete: Cascade)
+
+  @@index([logId])
+}
+
+model LogLocation {
+  id    String @id @default(cuid())
+  logId String
+  name  String
+
+  log DailyLog @relation(fields: [logId], references: [id], onDelete: Cascade)
+
+  @@index([logId])
+  @@index([name])
+}
+
+model LogVersion {
+  id          String   @id @default(cuid())
+  logId       String
+  version     Int
+  snapshot    Json     @db.JsonB
+  changedById String
+  changedAt   DateTime @default(now())
+  reason      String?
+
+  log       DailyLog @relation(fields: [logId], references: [id], onDelete: Cascade)
+  changedBy User     @relation("LogVersionActor", fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@unique([logId, version])
+  @@index([logId, changedAt])
+}
+
+model FuelEntry {
+  id             String   @id @default(cuid())
+  entryDate      DateTime @db.Date
+  amountKobo     Int
+  recordedById   String
+  note           String?
+  revertedFromId String?
+  createdAt      DateTime @default(now())
+
+  recordedBy User @relation("FuelRecorder", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([entryDate, createdAt])
+  @@index([recordedById])
+}
+
+model AuditEvent {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json     @db.JsonB
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
+}
+
+model IdempotencyKey {
+  id           String   @id @default(cuid())
+  key          String
+  scope        String
+  userId       String
+  requestHash  String
+  statusCode   Int
+  responseBody Json     @db.JsonB
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
+
+  @@unique([key, scope, userId])
+  @@index([expiresAt])
+}
+
+model ReportJob {
+  id            String    @id @default(cuid())
+  requestedById String
+  status        String    @default("queued")
+  filename      String
+  params        Json      @db.JsonB
+  error         String?
+  createdAt     DateTime  @default(now())
+  completedAt   DateTime?
+  expiresAt     DateTime
+
+  @@index([requestedById, createdAt])
+  @@index([expiresAt])
+}

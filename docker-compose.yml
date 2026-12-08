@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: da-ace-cribs-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-daace}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-daace_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-da_ace_cribs_logs}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-daace} -d ${POSTGRES_DB:-da_ace_cribs_logs}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: da-ace-cribs-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: da-ace-cribs-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-daace}:${POSTGRES_PASSWORD:-daace_dev_password}@postgres:5432/${POSTGRES_DB:-da_ace_cribs_logs}?schema=public
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+    ports:
+      - "3000:3000"
+
+  # Optional automated nightly backup sidecar (enable with: docker compose --profile backups up -d)
+  # Runs daily at 01:00 UTC (02:00 Africa/Lagos) — RPO <= 24h
+  backup:
+    image: postgres:16-alpine
+    container_name: da-ace-cribs-backup
+    profiles: ["backups"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-daace}:${POSTGRES_PASSWORD:-daace_dev_password}@postgres:5432/${POSTGRES_DB:-da_ace_cribs_logs}
+      BACKUP_DIR: /backups
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup-db.sh:/usr/local/bin/backup-db.sh:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "0 1 * * * /bin/sh /usr/local/bin/backup-db.sh >> /var/log/backup.log 2>&1" | crontab -
+        crond -f -l 2
+
+volumes:
+  postgres_data:

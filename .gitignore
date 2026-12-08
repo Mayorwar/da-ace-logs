@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Next.js & TypeScript build outputs / caches
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Environment & local secrets (never commit!)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Vercel local CLI metadata
+.vercel
+
+# Local PostgreSQL dev cluster, dumps, and logs
+.pgdata/
+backups/
+*.log
+npm-debug.log*
+
+# Testing & coverage
+coverage/
+
+# OS files
+.DS_Store
+Thumbs.db
