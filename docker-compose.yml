@@ -38,6 +38,7 @@ services:
       - .env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-daace}:${POSTGRES_PASSWORD:-daace_dev_password}@postgres:5432/${POSTGRES_DB:-da_ace_cribs_logs}?schema=public
+      DIRECT_URL: postgresql://${POSTGRES_USER:-daace}:${POSTGRES_PASSWORD:-daace_dev_password}@postgres:5432/${POSTGRES_DB:-da_ace_cribs_logs}?schema=public
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
     ports:

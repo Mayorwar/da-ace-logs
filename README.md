@@ -31,7 +31,8 @@ cp .env.example .env
 
 Review `.env` and set:
 - `AUTH_SECRET` — generate with `openssl rand -base64 32`
-- `DATABASE_URL` — PostgreSQL connection string
+- `DATABASE_URL` — PostgreSQL connection string (Supabase transaction-mode pooler with `?pgbouncer=true`, or local Postgres)
+- `DIRECT_URL` — PostgreSQL direct/session-mode connection string used by Prisma migrations
 - `SUPER_ADMIN_NAME`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PHONE`, `SUPER_ADMIN_PASSWORD` (min 10 chars)
 - **Optional auto-approval allowlist:** set `COMPANY_EMAIL_DOMAIN_ALLOWLIST="daacecribs.com"` to auto-activate matching domains (email verification is still required); leave blank to require manual Super Admin approval for all sign-ups.
 - **Optional Cloudflare Turnstile bot protection:** set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`. Built-in honeypot, form-timing, and rate limiting are always active.
@@ -88,15 +89,15 @@ npm run build       # Production Next.js build
 
 ---
 
-## Production Deployment (Recommended: GitHub + Vercel + Neon PostgreSQL)
+## Production Deployment (Recommended: GitHub + Vercel + Supabase PostgreSQL)
 
-> **Do NOT deploy to GitHub Pages** — GitHub Pages only hosts static files and cannot run Next.js API routes, authentication, PDF streaming, or PostgreSQL. Use **Vercel** (full Next.js backend support) connected to a **Neon** hosted PostgreSQL database.
+> **Do NOT deploy to GitHub Pages** — GitHub Pages only hosts static files and cannot run Next.js API routes, authentication, PDF streaming, or PostgreSQL. Use **Vercel** (full Next.js backend support) connected to a **Supabase** hosted PostgreSQL database.
 
-### Step 1 — Create a Hosted PostgreSQL Database on Neon
-1. Sign in to [neon.tech](https://neon.tech) and click **New Project** (e.g. `da-ace-cribs-logs`).
-2. Copy BOTH connection strings from the Neon dashboard:
-   - **Pooled connection string** (`-pooler` hostname) → set as `DATABASE_URL`
-   - **Direct (unpooled) connection string** → set as `DIRECT_URL`
+### Step 1 — Create a Hosted PostgreSQL Database on Supabase
+1. Sign in to [supabase.com](https://supabase.com), create a project (e.g. `da-ace-cribs-logs`), and open **Connect → ORMs → Prisma**.
+2. Copy BOTH connection strings from the Supabase dashboard (replacing `[YOUR-PASSWORD]` with your database password, URL-encoding any special characters like `@` → `%40`):
+   - **Transaction-mode pooler** (port `6543`, ending in `?pgbouncer=true`) → set as `DATABASE_URL`
+   - **Session-mode pooler** (port `5432`, used by Prisma migrations) → set as `DIRECT_URL`
 
 ### Step 2 — Push This Repository to GitHub
 ```bash
@@ -110,8 +111,8 @@ git push -u origin main
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `DATABASE_URL` | Yes | Neon **pooled** PostgreSQL URL (`?sslmode=require`) |
-| `DIRECT_URL` | Yes | Neon **direct** PostgreSQL URL (`?sslmode=require`) |
+| `DATABASE_URL` | Yes | Supabase **transaction-mode pooler** URL (`:6543/postgres?pgbouncer=true`) |
+| `DIRECT_URL` | Yes | Supabase **session-mode pooler** URL (`:5432/postgres`, used for migrations) |
 | `AUTH_SECRET` | Yes | Random 32+ byte secret (`openssl rand -base64 32`) |
 | `APP_URL` | Yes | Production URL, e.g. `https://da-ace-cribs-logs.vercel.app` |
 | `AUTH_URL` | Yes | Same as `APP_URL` |
@@ -131,8 +132,8 @@ git push -u origin main
 
 3. Click **Deploy**.
 
-### Step 4 — Run Migrations & Seed the Super Admin Against Neon
-From your local terminal (pointing `DATABASE_URL` and `DIRECT_URL` to your Neon strings, plus `SUPER_ADMIN_*` values):
+### Step 4 — Run Migrations & Seed the Super Admin Against Supabase
+From your local terminal (with `DATABASE_URL`, `DIRECT_URL`, and `SUPER_ADMIN_*` set in `.env`):
 ```bash
 npx prisma migrate deploy
 npm run prisma:seed
@@ -180,9 +181,9 @@ Then visit `https://your-app.vercel.app/api/v1/health` to confirm `"status": "ok
 See the full operations runbook in [docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md).
 
 Quick commands:
-- **Linux/macOS backup:** `DATABASE_URL="..." ./scripts/backup-db.sh`
+- **Linux/macOS backup:** `DIRECT_URL="..." ./scripts/backup-db.sh`
 - **Windows backup:** `.\scripts\backup-db.ps1`
-- **Verified restore:** `DATABASE_URL="..." ./scripts/restore-db.sh ./backups/<file>.dump`
+- **Verified restore:** `DIRECT_URL="..." ./scripts/restore-db.sh ./backups/<file>.dump`
 - **Expired token cleanup:** `npm run maintenance:cleanup`
 
 ---

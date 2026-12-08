@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Verified PostgreSQL Restore Script for Da Ace Cribs Logs
 # Usage:
-#   DATABASE_URL="postgresql://..." ./scripts/restore-db.sh ./backups/da-ace-cribs-YYYYMMDDTHHMMSSZ.dump
+#   DIRECT_URL="postgresql://..." ./scripts/restore-db.sh ./backups/da-ace-cribs-YYYYMMDDTHHMMSSZ.dump
 
 set -euo pipefail
 
 DUMP_FILE="${1:-}"
 if [[ -z "${DUMP_FILE}" || ! -f "${DUMP_FILE}" ]]; then
-  echo "Usage: DATABASE_URL=... $0 <path-to-backup.dump>" >&2
+  echo "Usage: DIRECT_URL=... $0 <path-to-backup.dump>" >&2
   exit 1
 fi
 
-if [[ -z "${DATABASE_URL:-}" ]]; then
-  echo "Error: DATABASE_URL must be set." >&2
+TARGET_URL="${DIRECT_URL:-${DATABASE_URL:-}}"
+if [[ -z "${TARGET_URL}" ]]; then
+  echo "Error: DIRECT_URL or DATABASE_URL must be set." >&2
   exit 1
 fi
 
@@ -29,7 +30,7 @@ fi
 echo "Validating dump archive structure..."
 pg_restore --list "${DUMP_FILE}" > /dev/null
 
-PG_CONN_URL="${DATABASE_URL%%\?*}"
+PG_CONN_URL="${TARGET_URL%%\?*}"
 
 echo "Restoring database (clean + single transaction)..."
 pg_restore \

@@ -2,8 +2,9 @@
 # Automated PostgreSQL Nightly Backup Script for Da Ace Cribs Logs
 # Target RPO: <= 24 hours | Target RTO: <= 4 hours
 #
-# Required env:
-#   DATABASE_URL   (postgresql://user:pass@host:5432/da_ace_cribs_logs)
+# Required env (prefers DIRECT_URL for Supabase/PgBouncer compatibility):
+#   DIRECT_URL     (postgresql://user:pass@host:5432/postgres — session-mode/direct)
+#   DATABASE_URL   (fallback if DIRECT_URL is unset)
 # Optional env:
 #   BACKUP_DIR              (default: ./backups)
 #   BACKUP_RETENTION_DAYS   (default: 30)
@@ -18,16 +19,17 @@ FILENAME="da-ace-cribs-${TIMESTAMP}.dump"
 FILEPATH="${BACKUP_DIR}/${FILENAME}"
 CHECKSUM_PATH="${FILEPATH}.sha256"
 
-if [[ -z "${DATABASE_URL:-}" ]]; then
-  echo '{"level":"error","event":"backup.missing_database_url","message":"DATABASE_URL is required"}' >&2
+TARGET_URL="${DIRECT_URL:-${DATABASE_URL:-}}"
+if [[ -z "${TARGET_URL}" ]]; then
+  echo '{"level":"error","event":"backup.missing_database_url","message":"DIRECT_URL or DATABASE_URL is required"}' >&2
   exit 1
 fi
 
 mkdir -p "${BACKUP_DIR}"
 chmod 700 "${BACKUP_DIR}"
 
-# Strip ?schema=public query parameter if present (Prisma format -> libpq format)
-PG_CONN_URL="${DATABASE_URL%%\?*}"
+# Strip query parameters (e.g. ?schema=public / ?pgbouncer=true) for libpq
+PG_CONN_URL="${TARGET_URL%%\?*}"
 
 START_EPOCH="$(date +%s)"
 
