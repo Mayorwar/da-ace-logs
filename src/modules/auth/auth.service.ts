@@ -97,6 +97,7 @@ export class AuthService {
       await verifySignupBotProtection({
         website: input.website,
         formStartedAt: input.formStartedAt,
+        formDurationMs: input.formDurationMs,
         turnstileToken: input.turnstileToken,
         ipAddress: meta.ipAddress,
         requestId: meta.requestId,

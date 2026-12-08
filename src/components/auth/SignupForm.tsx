@@ -98,7 +98,7 @@ export function SignupForm() {
           password,
           confirmPassword,
           website,
-          formStartedAt: formStartedAtRef.current,
+          formDurationMs: Math.max(0, Date.now() - formStartedAtRef.current),
           ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });

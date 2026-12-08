@@ -5,6 +5,7 @@ import { logger } from "@/lib/logger";
 export interface BotCheckInput {
   website?: string;
   formStartedAt?: number;
+  formDurationMs?: number;
   turnstileToken?: string;
   ipAddress: string;
   requestId?: string;
@@ -23,10 +24,24 @@ export async function verifySignupBotProtection(input: BotCheckInput): Promise<v
     throw Errors.badRequest("Unable to complete registration.", "BOT_DETECTED");
   }
 
-  // 2. Minimum form fill duration (if client supplied timestamp)
-  if (typeof input.formStartedAt === "number") {
+  // 2. Minimum form fill duration
+  // Prefer client-measured duration (immune to client/server clock skew).
+  if (typeof input.formDurationMs === "number" && Number.isFinite(input.formDurationMs)) {
+    if (input.formDurationMs >= 0 && input.formDurationMs < MIN_HUMAN_FILL_MS) {
+      logger.warn("auth.bot_timing_triggered", {
+        requestId: input.requestId,
+        ipAddress: input.ipAddress,
+        elapsed: input.formDurationMs,
+      });
+      throw Errors.badRequest(
+        "Please take a moment to complete the form and try again.",
+        "BOT_DETECTED"
+      );
+    }
+  } else if (typeof input.formStartedAt === "number" && Number.isFinite(input.formStartedAt)) {
+    // Legacy timestamp check: ignore negative elapsed values caused by client clock skew ahead of UTC.
     const elapsed = Date.now() - input.formStartedAt;
-    if (elapsed < MIN_HUMAN_FILL_MS || elapsed > 24 * 60 * 60 * 1000) {
+    if (elapsed >= 0 && elapsed < MIN_HUMAN_FILL_MS) {
       logger.warn("auth.bot_timing_triggered", {
         requestId: input.requestId,
         ipAddress: input.ipAddress,

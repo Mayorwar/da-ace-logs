@@ -28,6 +28,7 @@ export const signupSchema = z
     // Bot protection fields
     website: z.string().optional().default(""),
     formStartedAt: z.number().optional(),
+    formDurationMs: z.number().optional(),
     turnstileToken: z.string().optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
