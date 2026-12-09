@@ -8,7 +8,7 @@ export function assertAuthenticated(user: PublicUser | null | undefined): Public
   if (!user) {
     throw Errors.unauthorized("You must be signed in to access this resource.");
   }
-  if (user.status !== UserStatus.ACTIVE || !user.emailVerifiedAt) {
+  if (user.status !== UserStatus.ACTIVE) {
     throw Errors.forbidden("Your account is not active.");
   }
   return user;

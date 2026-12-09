@@ -83,8 +83,9 @@ export class AuthService {
     this.email = deps.email ?? defaultEmailService;
     this.audit = deps.audit ?? defaultAuditService;
     this.skipBotCheck = deps.skipBotCheck ?? false;
-    // Use Super Admin approval alone when SMTP is not configured; keep email verification when SMTP or a test email transport is provided.
-    this.requireEmailVerification = Boolean(deps.email || env.smtpHost);
+    // Onboarding uses Super Admin approval only (no email verification required in app runtime).
+    // Email verification flow remains opt-in only when an explicit EmailTransport is injected (e.g. unit tests).
+    this.requireEmailVerification = Boolean(deps.email);
   }
 
   /**
@@ -144,10 +145,7 @@ export class AuthService {
           passwordHash,
           role: UserRole.REALTOR,
           status: initialStatus,
-          emailVerifiedAt:
-            !this.requireEmailVerification && initialStatus === UserStatus.ACTIVE
-              ? new Date()
-              : null,
+          emailVerifiedAt: this.requireEmailVerification ? null : new Date(),
         },
       });
 

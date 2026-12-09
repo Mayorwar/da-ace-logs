@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, MailCheck, Clock, Lock } from "lucide-react";
+import { Eye, EyeOff, Clock, Lock } from "lucide-react";
 import { BrandHeader, GlassButton, GlassCard, GlassInput, useToast } from "@/components/ui";
 
 export function LoginForm() {
@@ -15,7 +15,6 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
-  const [resending, setResending] = useState(false);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -47,26 +46,6 @@ export function LoginForm() {
       setErrorMessage("Network error. Please try again.");
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleResendVerification() {
-    if (!email) return;
-    setResending(true);
-    try {
-      const res = await fetch("/api/v1/auth/resend-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        showToast(data.message ?? "Verification email sent.", "info");
-      } else {
-        showToast(data.message ?? "Could not resend verification email.", "error");
-      }
-    } finally {
-      setResending(false);
     }
   }
 
@@ -103,24 +82,11 @@ export function LoginForm() {
             <div className="flex items-start gap-2.5">
               {errorCode === "ACCOUNT_PENDING" ? (
                 <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              ) : errorCode === "EMAIL_NOT_VERIFIED" ? (
-                <MailCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
               ) : (
                 <Lock className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
               )}
               <div className="flex-1">
                 <p className="font-semibold">{errorMessage}</p>
-                {errorCode === "EMAIL_NOT_VERIFIED" && (
-                  <button
-                    type="button"
-                    disabled={resending}
-                    onClick={handleResendVerification}
-                    className="mt-2 font-bold underline underline-offset-2"
-                    style={{ color: "var(--accent-emerald)" }}
-                  >
-                    {resending ? "Sending..." : "Resend verification email"}
-                  </button>
-                )}
               </div>
             </div>
           </div>
